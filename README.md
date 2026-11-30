@@ -29,13 +29,10 @@ since `grub.cfg` is often readable only by root.
 | `grub-script-check` | `grub-script-check` rejects the file (it gets the same bytes on stdin) |
 
 The required checks are: the file exists, is not empty, has a `menuentry`, and
-`grub-script-check` accepts it. Two more checks are added. `no-nul-bytes` catches
-a file that was zero-filled after a crash. `sections` catches a file cut off at a
-line break: `grub-script-check` passes such a file, because every line it still
-has is valid GRUB script. On our lab VMs, a `grub.cfg` cut just before the
-"Advanced options" submenu passed `grub-script-check` on every release we
-tested, and `sections` caught it. A hand-written config with no section markers
-skips that check.
+`grub-script-check` accepts it. Two more checks are added. `no-nul-bytes`
+catches a file that was zero-filled after a crash. `sections` catches a file
+that grub-mkconfig started but that ends before a section it opened is closed.
+A hand-written config with no section markers skips that check.
 
 Exit codes:
 
@@ -65,21 +62,6 @@ minaki 0.1.0 grub check: /boot/grub/grub.cfg
   PASS   sections           12 generated sections, all closed
   PASS   grub-script-check  /usr/bin/grub-script-check exit 0
 Result: OK (exit 0)
-```
-
-The same file cut short at a line break. `grub-script-check` alone passes this one:
-
-```
-$ sudo minaki grub check
-minaki 0.1.0 grub check: /boot/grub/grub.cfg
-  PASS   exists             3824 bytes, modified 2026-11-30T05:23:16Z
-  PASS   size               3824 bytes, not empty
-  PASS   no-nul-bytes       no NUL bytes
-  PASS   menuentry          1 menuentry line
-  FAIL   sections           section /etc/grub.d/10_linux (line 116) never closes: the file is cut short
-  PASS   grub-script-check  /usr/bin/grub-script-check exit 0
-Result: FAILED: sections (exit 1)
-Last good copy: /var/lib/minaki/grub.cfg.last (pinned 2026-11-30T05:23:16Z, 7918 bytes, sha256 04b7dfc37181d1d8)
 ```
 
 A syntax error:
@@ -146,13 +128,10 @@ which reads the config on stdin.
 
 ## The concurrent update-grub race
 
-On Ubuntu 24.04, `grub-mkconfig` writes the new config to `grub.cfg.new`,
-deleting any existing `grub.cfg.new` first. It then checks that file and
-copies it over the real one with `cat grub.cfg.new > grub.cfg`. That copy
-empties the file and then writes it; it is not an atomic rename. So two writers
-running at once can delete each other's temporary file, and a crash or a second
-writer during the copy can leave `grub.cfg` empty or cut short. This is a known
-class of problem:
+Two GRUB config writers running at the same time (for example a package hook
+and a snapshot daemon, or two services at boot, each running `update-grub` or
+`grub-mkconfig`) can leave the boot config broken or missing. Public reports
+of this class of problem:
 
 - [grub-btrfs issue #288](https://github.com/Antynea/grub-btrfs/issues/288)
   (2023): with `grub-btrfsd` running, a config rebuild during a pacman update
@@ -164,7 +143,6 @@ class of problem:
 - [Launchpad #396381](https://bugs.launchpad.net/bugs/396381) (2009):
   `update-grub` ran twice during one package operation; the report suggests a
   dpkg trigger so it runs once.
-- Our report: _Launchpad bug link to be added once it is filed._
 
 `minaki grub` does not prevent this race. It tells you whether the file on disk
 right now will boot, and keeps a copy of the last one that passed.
