@@ -4,7 +4,7 @@ MinakiLabs command-line tools: one install, one command. Version 0.1 ships one
 command, `minaki grub`, a read-only check that your GRUB config can boot.
 
 ```
-pip install minaki        # not on PyPI yet; for now: pip install .  (from a clone)
+pip install minaki        # or: pipx install minaki
 minaki grub check
 minaki grub pin
 minaki --help
@@ -54,7 +54,7 @@ A healthy Ubuntu 24.04 system (real output from a lab VM):
 
 ```
 $ sudo minaki grub check
-minaki 0.1.0 grub check: /boot/grub/grub.cfg
+minaki 0.1.1 grub check: /boot/grub/grub.cfg
   PASS   exists             7918 bytes, modified 2026-11-30T05:22:46Z
   PASS   size               7918 bytes, not empty
   PASS   no-nul-bytes       no NUL bytes
@@ -68,7 +68,7 @@ A syntax error:
 
 ```
 $ sudo minaki grub check
-minaki 0.1.0 grub check: /boot/grub/grub.cfg
+minaki 0.1.1 grub check: /boot/grub/grub.cfg
   PASS   exists             7917 bytes, modified 2026-11-30T05:23:16Z
   PASS   size               7917 bytes, not empty
   PASS   no-nul-bytes       no NUL bytes
@@ -103,7 +103,7 @@ Both commands take `--json` and print one object:
 
 ```json
 {
-  "tool": "minaki", "plugin": "grub", "version": "0.1.0", "command": "check",
+  "tool": "minaki", "plugin": "grub", "version": "0.1.1", "command": "check",
   "status": "ok | failed | error | not_applicable", "exit_code": 0,
   "config": {"path": "/boot/grub/grub.cfg", "size": 9123, "sha256": "...", "mtime": "..."},
   "checks": [{"name": "exists", "status": "pass | fail | skip | error", "detail": "..."}],
@@ -143,6 +143,19 @@ of this class of problem:
 - [Launchpad #396381](https://bugs.launchpad.net/bugs/396381) (2009):
   `update-grub` ran twice during one package operation; the report suggests a
   dpkg trigger so it runs once.
+
+Our report: [Launchpad Bug #2178455](https://bugs.launchpad.net/ubuntu/+source/grub2/+bug/2178455)
+(2026), reported by MinakiLabs, asks Ubuntu to backport upstream GNU GRUB commit
+[4f07dd26](https://gitlab.freedesktop.org/gnu-grub/grub/-/commit/4f07dd265eef0c9f542c68f990904a9241460ce1)
+("grub-mkconfig: avoid temp-file races in concurrent runs"). This is the known
+race class above, which we reproduced independently on stock Ubuntu 24.04 and
+26.04 cloud images, not a new discovery. The rates in the report (for example 5
+of 20 trials on each release) come from deliberately forcing two `update-grub`
+runs at the same time; they are not how often it happens in the field, which is
+not known. They count trials that left `grub.cfg` broken or unusable (failing
+`grub-script-check` or with no boot entries), not machines that failed to boot.
+Runs one after the other, or under one lock, and runs with the upstream change
+applied, gave 0 unusable.
 
 `minaki grub` does not prevent this race. It tells you whether the file on disk
 right now will boot, and keeps a copy of the last one that passed.
@@ -187,7 +200,7 @@ machine you care about.
 
 ## Tested on
 
-Every case on a throwaway VM, 2026-11-30, minaki 0.1.0 installed from the wheel.
+Every case on a throwaway VM, 2026-11-30, minaki 0.1.0 installed from the wheel (0.1.1 changes only this README).
 The cases: the real generated config passes, both as text and as JSON. `pin`,
 then `pin` again, which reports unchanged. `/boot` is unchanged by the tool, and
 the pinned copy is mode 0600 and byte-identical. Then the harness breaks the

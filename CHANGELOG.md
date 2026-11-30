@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.1 (2026-11-30)
+
+- README only, no code changes: install with `pip install minaki` or
+  `pipx install minaki`; the race section links our report, Launchpad Bug
+  #2178455, asking Ubuntu to backport upstream GRUB commit 4f07dd26.
+
+## 0.1.0 (2026-11-30)
 
 - First release. One package, one command: `minaki`.
 - Plugin slot: commands are found on the `minaki.plugins` entry-point group.
