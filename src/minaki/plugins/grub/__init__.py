@@ -7,7 +7,10 @@ never touches the network.
 """
 
 
-class GrubPlugin:
+from ...sdk import Plugin
+
+
+class GrubPlugin(Plugin):
     name = "grub"
     summary = "Read-only GRUB check: is /boot/grub/grub.cfg bootable? (check, pin)"
 

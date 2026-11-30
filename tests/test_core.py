@@ -4,6 +4,7 @@
 
 import contextlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -14,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "src"))
 
 import minaki  # noqa: E402
-from minaki import cli, plugin  # noqa: E402
+from minaki import cli, plugin, sdk  # noqa: E402
 from support import make_dist, own_dist  # noqa: E402
 
 THIRD_PARTY = '''
@@ -44,6 +45,14 @@ class Boom:
     def run(self, argv):
         raise RuntimeError("kaboom")
 boom = Boom()
+
+class Future:
+    name = "future"
+    summary = "needs a newer API"
+    api_version = 99
+    def run(self, argv):
+        return 0
+future = Future()
 
 class Usage:
     name = "usage"
@@ -184,6 +193,75 @@ class CommandTests(Slot):
         self.assertEqual(self.run_cli("grub", "frobnicate")[0], 2)
         self.assertEqual(self.run_cli("grub", "check", "--bogus")[0], 2)
         self.assertEqual(self.run_cli("grub", "--help")[0], 0)
+
+
+EXAMPLE = os.path.join(HERE, "..", "examples", "minaki-hello")
+
+
+class SdkTests(Slot):
+    def install_example(self):
+        """The template plugin, registered from its own pyproject.toml."""
+        with open(os.path.join(EXAMPLE, "pyproject.toml")) as f:
+            line = [l for l in f.read().splitlines() if l.startswith("hello = ")][0]
+        self.add(make_dist(self.tmp, "minaki-hello", {"hello": line.split("=", 1)[1].strip().strip('"')}))
+        self.add(os.path.join(EXAMPLE, "src"))
+
+    def tearDown(self):
+        sys.modules.pop("minaki_hello", None)
+        super().tearDown()
+
+    def test_constants(self):
+        self.assertEqual((sdk.EXIT_OK, sdk.EXIT_FAILED, sdk.EXIT_CANNOT_CHECK), (0, 1, 2))
+        self.assertEqual(sdk.ENTRY_POINT_GROUP, plugin.GROUP)
+        self.assertEqual(sdk.API_VERSION, 1)
+
+    def test_example_plugin_through_minaki(self):
+        self.install_own()
+        self.install_example()
+        self.assertEqual(self.run_cli("hello", "you"), (0, "hello, you\n", ""))
+        code, out, _ = self.run_cli("hello", "--json")
+        self.assertEqual(json.loads(out), {"greeting": "hello, world"})
+        self.assertEqual(self.run_cli("hello", "--bogus")[0], 2)
+        code, out, _ = self.run_cli("hello", "--help")
+        self.assertEqual(code, 0)
+        self.assertIn("usage: minaki hello", out)
+
+    def test_example_own_tests(self):
+        self.add(os.path.join(EXAMPLE, "src"))
+        tests = os.path.join(EXAMPLE, "tests")
+        suite = unittest.defaultTestLoader.discover(tests, top_level_dir=tests)
+        if tests in sys.path:
+            sys.path.remove(tests)
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(suite)
+        self.assertTrue(result.wasSuccessful() and result.testsRun == 2, result.errors + result.failures)
+
+    def test_newer_api_refused(self):
+        self.install_third_party({"future": "thirdparty_minaki_hello:future"})
+        code, _, err = self.run_cli("future")
+        self.assertEqual(code, 2)
+        self.assertIn("upgrade minaki", err)
+
+    def test_plugins_listing(self):
+        self.install_own()
+        self.install_example()
+        code, out, _ = self.run_cli("--plugins", "--json")
+        self.assertEqual(code, 0)
+        d = json.loads(out)
+        names = {p["name"]: p for p in d["plugins"]}
+        self.assertEqual(names["grub"]["status"], "ok")
+        self.assertEqual(names["hello"]["distribution"], "minaki-hello")
+        self.assertEqual(d["api_version"], 1)
+        self.install_third_party({"future": "thirdparty_minaki_hello:future"})
+        code, out, _ = self.run_cli("--plugins")
+        self.assertEqual(code, 1)
+        self.assertIn("ERROR", out)
+        self.assertEqual(self.run_cli("--plugins", "--nope")[0], 2)
+
+    def test_grub_uses_sdk_base(self):
+        self.install_own()
+        grub = plugin.load([p for p in plugin.discover() if p.name == "grub"][0])
+        self.assertIsInstance(grub, sdk.Plugin)
+        self.assertEqual(grub.api_version, sdk.API_VERSION)
 
 
 if __name__ == "__main__":

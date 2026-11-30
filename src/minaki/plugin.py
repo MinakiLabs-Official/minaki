@@ -30,7 +30,9 @@ if sys.version_info >= (3, 8):
 else:  # pragma: no cover
     _metadata = None
 
-GROUP = "minaki.plugins"
+from .sdk import API_VERSION, ENTRY_POINT_GROUP
+
+GROUP = ENTRY_POINT_GROUP
 OWN_DIST = "minaki"
 
 
@@ -96,4 +98,8 @@ def load(found):
         raise TypeError("%s.run is not callable" % found.value)
     if obj.name != found.name:
         raise TypeError("%s says its name is %r but is registered as %r" % (found.value, obj.name, found.name))
+    wants = getattr(obj, "api_version", 1)
+    if not isinstance(wants, int) or wants > API_VERSION:
+        raise TypeError("%s needs plugin API %r; this minaki has API %d (upgrade minaki)"
+                        % (found.value, wants, API_VERSION))
     return obj

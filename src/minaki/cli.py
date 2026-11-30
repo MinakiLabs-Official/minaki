@@ -9,10 +9,11 @@ import sys
 
 from . import __version__
 from .plugin import discover, load
+from .sdk import API_VERSION, print_json
 
 EXIT_USAGE = 2
 
-USAGE = "usage: minaki [--version] [--help] COMMAND [ARGS...]"
+USAGE = "usage: minaki [--version] [--help] [--plugins [--json]] COMMAND [ARGS...]"
 
 
 def _help(out):
@@ -34,6 +35,31 @@ def _help(out):
         if p.conflict:
             out.write("  %-*s  (also registered by %s; not used)\n" % (width, "", p.conflict))
     out.write("\nRun 'minaki COMMAND --help' for a command's options.\n")
+    out.write("Write your own: see the plugin guide at https://github.com/MinakiLabs-Official/minaki/blob/main/docs/PLUGINS.md\n")
+
+
+def _plugins(as_json):
+    """List every registered plugin and whether it loads. For plugin authors."""
+    rows = []
+    for p in discover():
+        row = {"name": p.name, "entry_point": p.value, "distribution": p.dist, "conflict": p.conflict}
+        try:
+            obj = load(p)
+            row.update(status="ok", summary=obj.summary, api_version=getattr(obj, "api_version", 1))
+        except Exception as e:
+            row.update(status="error", error="%s: %s" % (type(e).__name__, e))
+        rows.append(row)
+    if as_json:
+        print_json({"tool": "minaki", "version": __version__, "api_version": API_VERSION, "plugins": rows})
+    else:
+        sys.stdout.write("minaki %s, plugin API %d\n" % (__version__, API_VERSION))
+        for r in rows:
+            where = "%s from %s" % (r["entry_point"], r["distribution"])
+            state = "ok" if r["status"] == "ok" else "ERROR " + r["error"]
+            sys.stdout.write("  %-10s %s  [%s]\n" % (r["name"], where, state))
+        if not rows:
+            sys.stdout.write("  (none installed)\n")
+    return 0 if all(r["status"] == "ok" for r in rows) else 1
 
 
 def _usage_error(msg):
@@ -53,6 +79,11 @@ def main(argv=None):
     if first in ("-V", "--version"):
         sys.stdout.write("minaki %s\n" % __version__)
         return 0
+    if first == "--plugins":
+        rest = argv[1:]
+        if rest not in ([], ["--json"]):
+            return _usage_error("--plugins takes only --json")
+        return _plugins(bool(rest))
     if first.startswith("-"):
         return _usage_error("unknown option %s" % first)
 

@@ -35,6 +35,12 @@ jobs:
           /tmp/v/bin/minaki grub check --config tests/fixtures/good-synthetic.cfg --state-dir /tmp/s
           set +e; /tmp/v/bin/minaki grub check --config tests/fixtures/truncated-clean-line.cfg --state-dir /tmp/s
           test $? -eq 1
+      - name: Example plugin installs and runs through minaki
+        run: |
+          /tmp/v/bin/pip install -q ./examples/minaki-hello
+          test "$(/tmp/v/bin/minaki hello there)" = "hello, there"
+          /tmp/v/bin/minaki --plugins
+          /tmp/v/bin/minaki --plugins --json | grep -q '"distribution": "minaki-hello"'
       - name: Unit tests (as a normal user)
         run: |
           useradd -m tester

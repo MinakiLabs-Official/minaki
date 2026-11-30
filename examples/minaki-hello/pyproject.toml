@@ -1,0 +1,19 @@
+# Template for a minaki plugin package. Copy this folder, rename "hello".
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minaki-hello"
+version = "0.1.0"
+description = "Example minaki plugin: minaki hello"
+requires-python = ">=3.8"
+license = {text = "Apache-2.0"}
+dependencies = ["minaki>=0.1,<1"]
+
+# This line is the whole plugin system: minaki finds `minaki hello` here.
+[project.entry-points."minaki.plugins"]
+hello = "minaki_hello:plugin"
+
+[tool.setuptools.packages.find]
+where = ["src"]

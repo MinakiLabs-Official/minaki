@@ -171,33 +171,29 @@ right now will boot, and keeps a copy of the last one that passed.
 
 ## Plugins
 
-`minaki` parses only its own flags (`--help`, `--version`) and the command name.
-Everything after `minaki <command>` goes to that command unchanged. Commands
-are plugins registered on the Python entry-point group `minaki.plugins`. The
-core asks that group what is installed and never imports a plugin by name.
-
-A plugin is any object with this shape:
-
-```python
-class Plugin(Protocol):
-    name: str          # "grub": the subcommand, same as the entry-point name
-    summary: str       # one line for `minaki --help`
-    def run(self, argv: list[str]) -> int: ...   # 0 ok, 1 bad, 2 could not check
-```
+`minaki` parses only its own flags (`--help`, `--version`, `--plugins`) and
+the command name. Everything after `minaki <command>` goes to that command
+unchanged. Commands are plugins registered on the Python entry-point group
+`minaki.plugins`. The core asks that group what is installed and never imports a
+plugin by name.
 
 Every plugin MinakiLabs writes ships inside the `minaki` package, so
-`pip install minaki` gets all of them. Others can publish their own package
-that depends on `minaki` and registers on the same group:
+`pip install minaki` gets all of them. Anyone can publish their own
+`minaki-<something>` package that depends on `minaki` and registers on the same
+group. There is no plugin store, downloader or auto-install.
 
-```toml
-[project.entry-points."minaki.plugins"]
-something = "minaki_something:plugin"
-```
+Plugins build on a small SDK, `minaki.sdk`: an optional base class, the exit
+codes, an argument parser named `minaki <name>`, and the standard `--json`. The
+plugin API is versioned (now 1); a plugin that needs a newer API is refused with
+a message to upgrade. `minaki --plugins [--json]` lists every registered
+plugin, where it came from, and whether it loads.
 
-There is no plugin store, downloader or auto-install. Plugins share no config
-file, daemon or network client. If two packages register the same name, the
-one inside `minaki` wins, and `minaki --help` shows the clash. A plugin that
-fails to load is listed with its error, and the other commands still work.
+- Guide and contract: [docs/PLUGINS.md](docs/PLUGINS.md)
+- A complete plugin to copy: [examples/minaki-hello](examples/minaki-hello)
+
+If two packages register the same name, the one inside `minaki` wins, and
+`minaki --help` shows the clash. A plugin that fails to load is listed with its
+error, and the other commands still work.
 
 ## Development
 
