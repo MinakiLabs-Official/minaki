@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "minaki"
+dynamic = ["version"]
+description = "MinakiLabs command-line tools. v0.1 ships one plugin: a read-only GRUB config check (minaki grub check)."
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "Apache-2.0"}
+authors = [{name = "MinakiLabs"}]
+keywords = ["minaki", "grub", "grub.cfg", "bootloader", "ubuntu", "debian", "update-grub", "sysadmin"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: System :: Boot",
+    "Topic :: System :: Systems Administration",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/MinakiLabs-Official/minaki"
+Issues = "https://github.com/MinakiLabs-Official/minaki/issues"
+
+[project.scripts]
+minaki = "minaki.cli:main"
+
+# The plugin slot. The minaki command finds commands here, never by import name.
+[project.entry-points."minaki.plugins"]
+grub = "minaki.plugins.grub:plugin"
+
+[tool.setuptools.dynamic]
+version = {attr = "minaki.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

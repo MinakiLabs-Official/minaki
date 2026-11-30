@@ -1,0 +1,12 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- First release. One package, one command: `minaki`.
+- Plugin slot: commands are found on the `minaki.plugins` entry-point group.
+- `minaki grub check`: read-only check that `/boot/grub/grub.cfg` exists, is not
+  empty, has no NUL bytes, has a `menuentry`, has all its generated sections
+  closed, and passes `grub-script-check`. Reports "not applicable" on
+  systemd-boot systems and systems without GRUB.
+- `minaki grub pin`: saves the checked file to `/var/lib/minaki/grub.cfg.last`.
+- `--json` for both.
